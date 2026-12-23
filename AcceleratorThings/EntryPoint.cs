@@ -517,6 +517,20 @@ namespace AcceleratorThings
             for (int i = 0; i < vaccer.transform.childCount; i++)
                 vaccer.transform.GetChild(i).gameObject.layer = 18;
 
+            // SiloCatcher.OnTriggerStay only ejects items when a ray from the silo trigger to the
+            // vacuum Rigidbody's position is clear on layers Default and Gadget. This Rigidbody sat
+            // inside the gadget's own model collider, so silos inside the suction cone never
+            // ejected. Move the Rigidbody into the open air in front of the model collider and
+            // shift its children back by the same offset so the cone colliders and vac point
+            // keep their original world positions.
+            if (vaccer.transform.localPosition == Vector3.zero)
+            {
+                Vector3 vacAnchorOffset = new Vector3(0f, 2.22f, 1f);
+                for (int i = 0; i < vaccer.transform.childCount; i++)
+                    vaccer.transform.GetChild(i).localPosition -= vacAnchorOffset;
+                vaccer.transform.localPosition = vacAnchorOffset;
+            }
+
             // triaccelerator
 
             GameObject triaccelerator = UnityEngine.Object.Instantiate(SRLookup.Get<GameObject>("gadgetAccelerator"), prefabParent);

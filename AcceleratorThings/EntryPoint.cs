@@ -35,7 +35,9 @@ namespace AcceleratorThings
     public class EntryPoint : MelonMod
     {
         public static Transform prefabParent;
-        internal static AssetBundle bundle = AssetBundle.LoadFromMemory(GetAsset("accelthings"));
+        // Unity 6: the generated UnityEngine.AssetBundle.LoadFromMemory path goes through a broken
+        // Il2CppSystem.Span<byte> wrapper. Use MelonLoader's Unity 6 aware loader instead.
+        internal static Il2CppAssetBundle bundle = Il2CppAssetBundleManager.LoadFromMemory(GetAsset("accelthings"));
 
         public static GadgetDefinition vacceleratorDef;
         public static GadgetDefinition triacceleratorDef;
@@ -180,7 +182,7 @@ namespace AcceleratorThings
 
             gcinitialized = true;
 
-            UnityEngine.Object[] objs = bundle.LoadAllAssets();
+            var objs = bundle.LoadAllAssets();
 
             CustomAddressablesPatch.customAddressablePaths["MODDED_AcceleratorThings/Vaccelerator"] = vacceleratorDef;
             CustomAddressablesPatch.customAddressablePaths["MODDED_AcceleratorThings/Triaccelerator"] = triacceleratorDef;

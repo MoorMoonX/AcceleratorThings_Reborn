@@ -21,6 +21,7 @@ using MelonLoader;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
+using UnityEngine.Localization.Tables;
 using UnityEngine.AddressableAssets.ResourceLocators;
 using UnityEngine.Playables;
 using UnityEngine.ResourceManagement.AsyncOperations;
@@ -100,28 +101,19 @@ namespace AcceleratorThings
             bigcceleratorDef._pediaPersistenceSuffix = "bigccelerator";
             SRLookup.Get<IdentifiableTypeGroup>("GadgetUtilitiesGroup")._memberTypes.Add(bigcceleratorDef);
 
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.name.vaccelerator", "Vaccelerator");
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.desc.vaccelerator", "A ring that not only applies a speed boost to any object that moves through it, but also projects a vacuum stream for twice as much bending of reality.");
+            EnsureLocalizationEntries();
             vacceleratorDef.localizedName = LocalizationUtil.CreateByKey("Pedia", "m.gadget.name.vaccelerator", false);
             vacceleratorDef._localizedDescription = LocalizationUtil.CreateByKey("Pedia", "m.gadget.desc.vaccelerator", false);
 
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.name.triaccelerator", "Triaccelerator");
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.desc.triaccelerator", "Three rings that work together to boost objects evenly between two separate directions. Some say that they've seen the rings bickering, but diligent work has been done to combat any sentience.");
             triacceleratorDef.localizedName = LocalizationUtil.CreateByKey("Pedia", "m.gadget.name.triaccelerator", false);
             triacceleratorDef._localizedDescription = LocalizationUtil.CreateByKey("Pedia", "m.gadget.desc.triaccelerator", false);
 
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.name.upccelerator", "Upccelerator");
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.desc.upccelerator", "An accelerator that will raise the spirits and position of any object that passes through it. Uplifting.");
             upcceleratorDef.localizedName = LocalizationUtil.CreateByKey("Pedia", "m.gadget.name.upccelerator", false);
             upcceleratorDef._localizedDescription = LocalizationUtil.CreateByKey("Pedia", "m.gadget.desc.upccelerator", false);
 
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.name.accelefilter", "Accelefilter");
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.desc.accelefilter", "A carefully-calibrated ring that will boost desired items separately from everything else. Useful if you want to make a complex storage system, or if you're just really into carrots.");
             accelefilterDef.localizedName = LocalizationUtil.CreateByKey("Pedia", "m.gadget.name.accelefilter", false);
             accelefilterDef._localizedDescription = LocalizationUtil.CreateByKey("Pedia", "m.gadget.desc.accelefilter", false);
 
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.name.bigccelerator", "Bigccelerator");
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.desc.bigccelerator", "This oversized ring will give ANYTHING a boost of high speed. Even yourself. Side effects may include: getting launched into space.");
             bigcceleratorDef.localizedName = LocalizationUtil.CreateByKey("Pedia", "m.gadget.name.bigccelerator", false);
             bigcceleratorDef._localizedDescription = LocalizationUtil.CreateByKey("Pedia", "m.gadget.desc.bigccelerator", false);
 
@@ -761,6 +753,52 @@ namespace AcceleratorThings
         {
             if (currVacuum)
                 currVacuum.ForceJoint(vacuumable);
+        }
+
+        // 1.3.0 replaces the locale-specific StringTable after LookupDirector.Awake, so entries added
+        // there only survive in SharedTableData and resolve to "!! Pedia.<key> !!". Re-apply the
+        // entries to the live Pedia table once it is loaded, and again after locale changes.
+        public static readonly (string Key, string Value)[] LocalizationEntries = new[]
+        {
+            ("m.gadget.name.vaccelerator", "Vaccelerator"),
+            ("m.gadget.desc.vaccelerator", "A ring that not only applies a speed boost to any object that moves through it, but also projects a vacuum stream for twice as much bending of reality."),
+            ("m.gadget.name.triaccelerator", "Triaccelerator"),
+            ("m.gadget.desc.triaccelerator", "Three rings that work together to boost objects evenly between two separate directions. Some say that they've seen the rings bickering, but diligent work has been done to combat any sentience."),
+            ("m.gadget.name.upccelerator", "Upccelerator"),
+            ("m.gadget.desc.upccelerator", "An accelerator that will raise the spirits and position of any object that passes through it. Uplifting."),
+            ("m.gadget.name.accelefilter", "Accelefilter"),
+            ("m.gadget.desc.accelefilter", "A carefully-calibrated ring that will boost desired items separately from everything else. Useful if you want to make a complex storage system, or if you're just really into carrots."),
+            ("m.gadget.name.bigccelerator", "Bigccelerator"),
+            ("m.gadget.desc.bigccelerator", "This oversized ring will give ANYTHING a boost of high speed. Even yourself. Side effects may include: getting launched into space.")
+        };
+
+        public static void EnsureLocalizationEntries()
+        {
+            try
+            {
+                var table = LocalizationUtil.GetTable("Pedia");
+                if (table == null)
+                    return;
+                foreach (var entry in LocalizationEntries)
+                {
+                    if (table.GetEntry(entry.Key) == null)
+                        table.AddEntry(entry.Key, entry.Value);
+                }
+            }
+            catch
+            {
+                // localization tables may not be ready yet; retried from OnUpdate
+            }
+        }
+
+        private static float nextLocalizationCheck = 0f;
+
+        public override void OnUpdate()
+        {
+            if (Time.unscaledTime < nextLocalizationCheck)
+                return;
+            nextLocalizationCheck = Time.unscaledTime + 1f;
+            EnsureLocalizationEntries();
         }
     }
 }

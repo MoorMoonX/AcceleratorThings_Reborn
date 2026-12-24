@@ -1,4 +1,4 @@
-﻿using AcceleratorThings;
+using AcceleratorThings;
 using HarmonyLib;
 using Il2Cpp;
 using Il2CppInterop.Generator.Extensions;
@@ -21,6 +21,7 @@ using MelonLoader;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
+using UnityEngine.Localization.Tables;
 using UnityEngine.AddressableAssets.ResourceLocators;
 using UnityEngine.Playables;
 using UnityEngine.ResourceManagement.AsyncOperations;
@@ -35,7 +36,9 @@ namespace AcceleratorThings
     public class EntryPoint : MelonMod
     {
         public static Transform prefabParent;
-        internal static AssetBundle bundle = AssetBundle.LoadFromMemory(GetAsset("accelthings"));
+        // Unity 6: the generated UnityEngine.AssetBundle.LoadFromMemory path goes through a broken
+        // Il2CppSystem.Span<byte> wrapper. Use MelonLoader's Unity 6 aware loader instead.
+        internal static Il2CppAssetBundle bundle = Il2CppAssetBundleManager.LoadFromMemory(GetAsset("accelthings"));
 
         public static GadgetDefinition vacceleratorDef;
         public static GadgetDefinition triacceleratorDef;
@@ -73,53 +76,44 @@ namespace AcceleratorThings
             autosaveinitialized = true;
 
             vacceleratorDef = SRLookup.GetCopy<GadgetDefinition>("Accelerator");
-            vacceleratorDef.name = "Vaccelerator";
+            GadgetRegistration.SetIdentity(vacceleratorDef, "Vaccelerator");
             vacceleratorDef._pediaPersistenceSuffix = "vaccelerator";
             SRLookup.Get<IdentifiableTypeGroup>("GadgetUtilitiesGroup")._memberTypes.Add(vacceleratorDef);
 
             triacceleratorDef = SRLookup.GetCopy<GadgetDefinition>("Accelerator");
-            triacceleratorDef.name = "Triaccelerator";
+            GadgetRegistration.SetIdentity(triacceleratorDef, "Triaccelerator");
             triacceleratorDef._pediaPersistenceSuffix = "triaccelerator";
             SRLookup.Get<IdentifiableTypeGroup>("GadgetUtilitiesGroup")._memberTypes.Add(triacceleratorDef);
 
             upcceleratorDef = SRLookup.GetCopy<GadgetDefinition>("Accelerator");
-            upcceleratorDef.name = "Upccelerator";
+            GadgetRegistration.SetIdentity(upcceleratorDef, "Upccelerator");
             upcceleratorDef._pediaPersistenceSuffix = "upccelerator";
             SRLookup.Get<IdentifiableTypeGroup>("GadgetUtilitiesGroup")._memberTypes.Add(upcceleratorDef);
 
             accelefilterDef = SRLookup.GetCopy<GadgetDefinition>("Accelerator");
-            accelefilterDef.name = "Accelefilter";
+            GadgetRegistration.SetIdentity(accelefilterDef, "Accelefilter");
             accelefilterDef._pediaPersistenceSuffix = "accelefilter";
             accelefilterDef.Type = GadgetDefinition.Types.ITEM_DISPLAY;
             SRLookup.Get<IdentifiableTypeGroup>("GadgetUtilitiesGroup")._memberTypes.Add(accelefilterDef);
 
             bigcceleratorDef = SRLookup.GetCopy<GadgetDefinition>("Accelerator");
-            bigcceleratorDef.name = "Bigccelerator";
+            GadgetRegistration.SetIdentity(bigcceleratorDef, "Bigccelerator");
             bigcceleratorDef._pediaPersistenceSuffix = "bigccelerator";
             SRLookup.Get<IdentifiableTypeGroup>("GadgetUtilitiesGroup")._memberTypes.Add(bigcceleratorDef);
 
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.name.vaccelerator", "Vaccelerator");
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.desc.vaccelerator", "A ring that not only applies a speed boost to any object that moves through it, but also projects a vacuum stream for twice as much bending of reality.");
+            EnsureLocalizationEntries();
             vacceleratorDef.localizedName = LocalizationUtil.CreateByKey("Pedia", "m.gadget.name.vaccelerator", false);
             vacceleratorDef._localizedDescription = LocalizationUtil.CreateByKey("Pedia", "m.gadget.desc.vaccelerator", false);
 
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.name.triaccelerator", "Triaccelerator");
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.desc.triaccelerator", "Three rings that work together to boost objects evenly between two separate directions. Some say that they've seen the rings bickering, but diligent work has been done to combat any sentience.");
             triacceleratorDef.localizedName = LocalizationUtil.CreateByKey("Pedia", "m.gadget.name.triaccelerator", false);
             triacceleratorDef._localizedDescription = LocalizationUtil.CreateByKey("Pedia", "m.gadget.desc.triaccelerator", false);
 
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.name.upccelerator", "Upccelerator");
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.desc.upccelerator", "An accelerator that will raise the spirits and position of any object that passes through it. Uplifting.");
             upcceleratorDef.localizedName = LocalizationUtil.CreateByKey("Pedia", "m.gadget.name.upccelerator", false);
             upcceleratorDef._localizedDescription = LocalizationUtil.CreateByKey("Pedia", "m.gadget.desc.upccelerator", false);
 
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.name.accelefilter", "Accelefilter");
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.desc.accelefilter", "A carefully-calibrated ring that will boost desired items separately from everything else. Useful if you want to make a complex storage system, or if you're just really into carrots.");
             accelefilterDef.localizedName = LocalizationUtil.CreateByKey("Pedia", "m.gadget.name.accelefilter", false);
             accelefilterDef._localizedDescription = LocalizationUtil.CreateByKey("Pedia", "m.gadget.desc.accelefilter", false);
 
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.name.bigccelerator", "Bigccelerator");
-            LocalizationUtil.GetTable("Pedia").AddEntry("m.gadget.desc.bigccelerator", "This oversized ring will give ANYTHING a boost of high speed. Even yourself. Side effects may include: getting launched into space.");
             bigcceleratorDef.localizedName = LocalizationUtil.CreateByKey("Pedia", "m.gadget.name.bigccelerator", false);
             bigcceleratorDef._localizedDescription = LocalizationUtil.CreateByKey("Pedia", "m.gadget.desc.bigccelerator", false);
 
@@ -180,7 +174,7 @@ namespace AcceleratorThings
 
             gcinitialized = true;
 
-            UnityEngine.Object[] objs = bundle.LoadAllAssets();
+            var objs = bundle.LoadAllAssets();
 
             CustomAddressablesPatch.customAddressablePaths["MODDED_AcceleratorThings/Vaccelerator"] = vacceleratorDef;
             CustomAddressablesPatch.customAddressablePaths["MODDED_AcceleratorThings/Triaccelerator"] = triacceleratorDef;
@@ -202,7 +196,7 @@ namespace AcceleratorThings
 
             Il2CppSystem.Collections.Generic.List<IGameQueryComponent> queryComponents = new Il2CppSystem.Collections.Generic.List<IGameQueryComponent>();
             queryComponents.Add(GadgetEventQueryComponent.CreateQueryComponent(new AssetReferenceT<GadgetEventProducer>("fb4d5e5097d315d4cbc6e8f6d7fd7a3a") // GadgetBluePrintObtained
-                .LoadAsset<GadgetEventProducer>().WaitForCompletion(), SRLookup.Get<GadgetDefinition>("Accelerator"), 1).Cast<IGameQueryComponent>());
+                .LoadAssetAsync<GadgetEventProducer>().WaitForCompletion(), SRLookup.Get<GadgetDefinition>("Accelerator"), 1).Cast<IGameQueryComponent>());
             acceleratorsRuleset._allItemsAvailableCondition = CompositeQueryComponent.CreateCompositeQueryComponent(CompositeQueryComponent.BoolOperation.ALL_OF,
             queryComponents.Cast<Il2CppSystem.Collections.Generic.IEnumerable<IGameQueryComponent>>());
 
@@ -223,12 +217,7 @@ namespace AcceleratorThings
                 {
                     ItemCost = new ShopItemCost()
                     {
-                        PurchaseCost = new PurchaseCost()
-                        {
-                            ComponentCosts = new Il2CppSystem.Collections.Generic.List<Il2CppMonomiPark.SlimeRancher.Player.Component.UpgradeComponent>(),
-                            IdentCosts = new Il2CppSystem.Collections.Generic.List<IdentCostEntry>(),
-                            NewbuckCost = 750
-                        },
+                        PurchaseCost = GadgetRegistration.CreateCost(750),
                         UnlockType = AcquireGadgetType.ITEM_BLUEPRINT,
                         ShopItem = new ShopItemAssetReference()
                         {
@@ -243,12 +232,7 @@ namespace AcceleratorThings
                 {
                     ItemCost = new ShopItemCost()
                     {
-                        PurchaseCost = new PurchaseCost()
-                        {
-                            ComponentCosts = new Il2CppSystem.Collections.Generic.List<Il2CppMonomiPark.SlimeRancher.Player.Component.UpgradeComponent>(),
-                            IdentCosts = new Il2CppSystem.Collections.Generic.List<IdentCostEntry>(),
-                            NewbuckCost = 500
-                        },
+                        PurchaseCost = GadgetRegistration.CreateCost(500),
                         UnlockType = AcquireGadgetType.ITEM_BLUEPRINT,
                         ShopItem = new ShopItemAssetReference()
                         {
@@ -263,12 +247,7 @@ namespace AcceleratorThings
                 {
                     ItemCost = new ShopItemCost()
                     {
-                        PurchaseCost = new PurchaseCost()
-                        {
-                            ComponentCosts = new Il2CppSystem.Collections.Generic.List<Il2CppMonomiPark.SlimeRancher.Player.Component.UpgradeComponent>(),
-                            IdentCosts = new Il2CppSystem.Collections.Generic.List<IdentCostEntry>(),
-                            NewbuckCost = 250
-                        },
+                        PurchaseCost = GadgetRegistration.CreateCost(250),
                         UnlockType = AcquireGadgetType.ITEM_BLUEPRINT,
                         ShopItem = new ShopItemAssetReference()
                         {
@@ -283,12 +262,7 @@ namespace AcceleratorThings
                 {
                     ItemCost = new ShopItemCost()
                     {
-                        PurchaseCost = new PurchaseCost()
-                        {
-                            ComponentCosts = new Il2CppSystem.Collections.Generic.List<Il2CppMonomiPark.SlimeRancher.Player.Component.UpgradeComponent>(),
-                            IdentCosts = new Il2CppSystem.Collections.Generic.List<IdentCostEntry>(),
-                            NewbuckCost = 1000
-                        },
+                        PurchaseCost = GadgetRegistration.CreateCost(1000),
                         UnlockType = AcquireGadgetType.ITEM_BLUEPRINT,
                         ShopItem = new ShopItemAssetReference()
                         {
@@ -303,12 +277,7 @@ namespace AcceleratorThings
                 {
                     ItemCost = new ShopItemCost()
                     {
-                        PurchaseCost = new PurchaseCost()
-                        {
-                            ComponentCosts = new Il2CppSystem.Collections.Generic.List<Il2CppMonomiPark.SlimeRancher.Player.Component.UpgradeComponent>(),
-                            IdentCosts = new Il2CppSystem.Collections.Generic.List<IdentCostEntry>(),
-                            NewbuckCost = 500
-                        },
+                        PurchaseCost = GadgetRegistration.CreateCost(500),
                         UnlockType = AcquireGadgetType.ITEM_BLUEPRINT,
                         ShopItem = new ShopItemAssetReference()
                         {
@@ -327,8 +296,8 @@ namespace AcceleratorThings
             acceleratorsLink.name = "RangeExchange_AcceleratorThingsSourceLink";
             acceleratorsLink._linkedSource = acceleratorsTable;
             acceleratorsLink._owningRuleSet = new AssetReferenceT<ShopCategorySourceRuleSet>("MODDED_AcceleratorThings/RuleSet");
-            acceleratorsLink.OwningRuleSet.LoadAsset(); // likely not needed, but it could help
-            acceleratorsLink._sortIndex = 0;
+            acceleratorsLink.OwningRuleSet.LoadAssetAsync(); // likely not needed, but it could help
+            acceleratorsLink._sourceSortIndex = 0;
 
             CustomAddressablesPatch.customAddressablePaths["MODDED_AcceleratorThings/SourceLink"] = acceleratorsLink;
 
@@ -337,12 +306,12 @@ namespace AcceleratorThings
             CompositeQueryComponent emptyQuery = CompositeQueryComponent.CreateCompositeQueryComponent(CompositeQueryComponent.BoolOperation.ALL_OF, 
                 new Il2CppSystem.Collections.Generic.List<IGameQueryComponent>().Cast<Il2CppSystem.Collections.Generic.IEnumerable<IGameQueryComponent>>());
 
-            ShopRandomItemsTable t3RandomTable = new AssetReferenceT<ShopRandomItemsTable>("6fa42cb350c10064eaaf82bb9d9d7bf0").LoadAsset().WaitForCompletion();
+            ShopRandomItemsTable t3RandomTable = new AssetReferenceT<ShopRandomItemsTable>("6fa42cb350c10064eaaf82bb9d9d7bf0").LoadAssetAsync().WaitForCompletion();
             t3RandomTable._items = t3RandomTable._items.AddItem(new ShopRandomItemsTable.ItemRateEntry()
             {
                 AvailableCondition = emptyQuery,
                 _occurenceWeight = 1,
-                _unlockType = AcquireGadgetType.INDIVIDUAL_ITEM,
+                _acquireType = AcquireGadgetType.INDIVIDUAL_ITEM,
                 _item = new ShopItemAssetReference()
                 {
                     _filterFlags = ShopItemFilterFlags.GADGET,
@@ -355,27 +324,22 @@ namespace AcceleratorThings
                     {
                         _acquireLimit = new Optional<int>().WithValue(1),
                         _occurenceWeight = 0,
-                        _purchaseCost = new PurchaseCost()
-                        {
-                            ComponentCosts = new Il2CppSystem.Collections.Generic.List<Il2CppMonomiPark.SlimeRancher.Player.Component.UpgradeComponent>(),
-                            IdentCosts = new Il2CppSystem.Collections.Generic.List<IdentCostEntry>(),
-                            NewbuckCost = 50
-                        }
+                        _purchaseCost = GadgetRegistration.CreateCost(50)
                     }
                 }
             }).ToArray();
 
-            ShopRandomItemsTable t4RandomTable = new AssetReferenceT<ShopRandomItemsTable>("4bc09a5512ed2c346ba6c23c60ecd027").LoadAsset().WaitForCompletion();
+            ShopRandomItemsTable t4RandomTable = new AssetReferenceT<ShopRandomItemsTable>("4bc09a5512ed2c346ba6c23c60ecd027").LoadAssetAsync().WaitForCompletion();
             t4RandomTable._items = t4RandomTable._items.AddItem(new ShopRandomItemsTable.ItemRateEntry()
             {
                 AvailableCondition = emptyQuery,
                 _occurenceWeight = 1,
-                _unlockType = AcquireGadgetType.INDIVIDUAL_ITEM,
+                _acquireType = AcquireGadgetType.INDIVIDUAL_ITEM,
                 _item = new ShopItemAssetReference()
                 {
                     _filterFlags = ShopItemFilterFlags.GADGET,
-                    _identifiableReferenceId = "GadgetDefinition.Triccelerator",
-                    _assetInterface = new Il2CppMonomiPark.SlimeRancher.UI.Framework.AssetInterface<IAcquirable>("MODDED_AcceleratorThings/Triccelerator")
+                    _identifiableReferenceId = "GadgetDefinition.Triaccelerator",
+                    _assetInterface = new Il2CppMonomiPark.SlimeRancher.UI.Framework.AssetInterface<IAcquirable>("MODDED_AcceleratorThings/Triaccelerator")
                 },
                 _costs = new ShopRandomItemsTable.CostRateEntry[]
                 {
@@ -383,19 +347,14 @@ namespace AcceleratorThings
                     {
                         _acquireLimit = new Optional<int>().WithValue(1),
                         _occurenceWeight = 0,
-                        _purchaseCost = new PurchaseCost()
-                        {
-                            ComponentCosts = new Il2CppSystem.Collections.Generic.List<Il2CppMonomiPark.SlimeRancher.Player.Component.UpgradeComponent>(),
-                            IdentCosts = new Il2CppSystem.Collections.Generic.List<IdentCostEntry>(),
-                            NewbuckCost = 100
-                        }
+                        _purchaseCost = GadgetRegistration.CreateCost(100)
                     }
                 }
             }).AddItem(new ShopRandomItemsTable.ItemRateEntry()
             {
                 AvailableCondition = emptyQuery,
                 _occurenceWeight = 1,
-                _unlockType = AcquireGadgetType.INDIVIDUAL_ITEM,
+                _acquireType = AcquireGadgetType.INDIVIDUAL_ITEM,
                 _item = new ShopItemAssetReference()
                 {
                     _filterFlags = ShopItemFilterFlags.GADGET,
@@ -408,22 +367,17 @@ namespace AcceleratorThings
                     {
                         _acquireLimit = new Optional<int>().WithValue(1),
                         _occurenceWeight = 0,
-                        _purchaseCost = new PurchaseCost()
-                        {
-                            ComponentCosts = new Il2CppSystem.Collections.Generic.List<Il2CppMonomiPark.SlimeRancher.Player.Component.UpgradeComponent>(),
-                            IdentCosts = new Il2CppSystem.Collections.Generic.List<IdentCostEntry>(),
-                            NewbuckCost = 100
-                        }
+                        _purchaseCost = GadgetRegistration.CreateCost(100)
                     }
                 }
             }).ToArray();
 
-            ShopRandomItemsTable t5RandomTable = new AssetReferenceT<ShopRandomItemsTable>("2ed966ba45a5dc84bb8f70eab16d1c89").LoadAsset().WaitForCompletion();
+            ShopRandomItemsTable t5RandomTable = new AssetReferenceT<ShopRandomItemsTable>("2ed966ba45a5dc84bb8f70eab16d1c89").LoadAssetAsync().WaitForCompletion();
             t5RandomTable._items = t5RandomTable._items.AddItem(new ShopRandomItemsTable.ItemRateEntry()
             {
                 AvailableCondition = emptyQuery,
                 _occurenceWeight = 1,
-                _unlockType = AcquireGadgetType.INDIVIDUAL_ITEM,
+                _acquireType = AcquireGadgetType.INDIVIDUAL_ITEM,
                 _item = new ShopItemAssetReference()
                 {
                     _filterFlags = ShopItemFilterFlags.GADGET,
@@ -436,19 +390,14 @@ namespace AcceleratorThings
                     {
                         _acquireLimit = new Optional<int>().WithValue(1),
                         _occurenceWeight = 0,
-                        _purchaseCost = new PurchaseCost()
-                        {
-                            ComponentCosts = new Il2CppSystem.Collections.Generic.List<Il2CppMonomiPark.SlimeRancher.Player.Component.UpgradeComponent>(),
-                            IdentCosts = new Il2CppSystem.Collections.Generic.List<IdentCostEntry>(),
-                            NewbuckCost = 200
-                        }
+                        _purchaseCost = GadgetRegistration.CreateCost(200)
                     }
                 }
             }).AddItem(new ShopRandomItemsTable.ItemRateEntry()
             {
                 AvailableCondition = emptyQuery,
                 _occurenceWeight = 1,
-                _unlockType = AcquireGadgetType.INDIVIDUAL_ITEM,
+                _acquireType = AcquireGadgetType.INDIVIDUAL_ITEM,
                 _item = new ShopItemAssetReference()
                 {
                     _filterFlags = ShopItemFilterFlags.GADGET,
@@ -461,12 +410,7 @@ namespace AcceleratorThings
                     {
                         _acquireLimit = new Optional<int>().WithValue(1),
                         _occurenceWeight = 0,
-                        _purchaseCost = new PurchaseCost()
-                        {
-                            ComponentCosts = new Il2CppSystem.Collections.Generic.List<Il2CppMonomiPark.SlimeRancher.Player.Component.UpgradeComponent>(),
-                            IdentCosts = new Il2CppSystem.Collections.Generic.List<IdentCostEntry>(),
-                            NewbuckCost = 250
-                        }
+                        _purchaseCost = GadgetRegistration.CreateCost(250)
                     }
                 }
             }).ToArray();
@@ -479,12 +423,7 @@ namespace AcceleratorThings
             vacCosts.Add(new IdentCostEntry() { Amount = 1, IdentType = SRLookup.Get<IdentifiableType>("DeepBrineCraft") });
             vacCosts.Add(new IdentCostEntry() { Amount = 15, IdentType = SRLookup.Get<IdentifiableType>("RadiantOreCraft") });
 
-            vacceleratorDef.CraftingCosts = new PurchaseCost()
-            {
-                ComponentCosts = new Il2CppSystem.Collections.Generic.List<Il2CppMonomiPark.SlimeRancher.Player.Component.UpgradeComponent>(),
-                NewbuckCost = 100,
-                IdentCosts = vacCosts
-            };
+            vacceleratorDef.CraftingCosts = GadgetRegistration.CreateCost(100, vacCosts);
 
             Il2CppSystem.Collections.Generic.List<IdentCostEntry> triCosts =
                 new Il2CppSystem.Collections.Generic.List<IdentCostEntry>();
@@ -492,24 +431,14 @@ namespace AcceleratorThings
             triCosts.Add(new IdentCostEntry() { Amount = 3, IdentType = SRLookup.Get<IdentifiableType>("DeepBrineCraft") });
             triCosts.Add(new IdentCostEntry() { Amount = 1, IdentType = SRLookup.Get<IdentifiableType>("LavaDustCraft") });
 
-            triacceleratorDef.CraftingCosts = new PurchaseCost()
-            {
-                ComponentCosts = new Il2CppSystem.Collections.Generic.List<Il2CppMonomiPark.SlimeRancher.Player.Component.UpgradeComponent>(),
-                NewbuckCost = 100,
-                IdentCosts = triCosts
-            };
+            triacceleratorDef.CraftingCosts = GadgetRegistration.CreateCost(100, triCosts);
 
             Il2CppSystem.Collections.Generic.List<IdentCostEntry> upCosts =
                 new Il2CppSystem.Collections.Generic.List<IdentCostEntry>();
             upCosts.Add(new IdentCostEntry() { Amount = 1, IdentType = SRLookup.Get<IdentifiableType>("RingtailPlort") });
             upCosts.Add(new IdentCostEntry() { Amount = 2, IdentType = SRLookup.Get<IdentifiableType>("DeepBrineCraft") });
 
-            upcceleratorDef.CraftingCosts = new PurchaseCost()
-            {
-                ComponentCosts = new Il2CppSystem.Collections.Generic.List<Il2CppMonomiPark.SlimeRancher.Player.Component.UpgradeComponent>(),
-                NewbuckCost = 50,
-                IdentCosts = upCosts
-            };
+            upcceleratorDef.CraftingCosts = GadgetRegistration.CreateCost(50, upCosts);
 
             Il2CppSystem.Collections.Generic.List<IdentCostEntry> filterCosts =
                 new Il2CppSystem.Collections.Generic.List<IdentCostEntry>();
@@ -518,24 +447,14 @@ namespace AcceleratorThings
             filterCosts.Add(new IdentCostEntry() { Amount = 3, IdentType = SRLookup.Get<IdentifiableType>("LavaDustCraft") });
             filterCosts.Add(new IdentCostEntry() { Amount = 5, IdentType = SRLookup.Get<IdentifiableType>("RadiantOreCraft") });
 
-            accelefilterDef.CraftingCosts = new PurchaseCost()
-            {
-                ComponentCosts = new Il2CppSystem.Collections.Generic.List<Il2CppMonomiPark.SlimeRancher.Player.Component.UpgradeComponent>(),
-                NewbuckCost = 200,
-                IdentCosts = filterCosts
-            };
+            accelefilterDef.CraftingCosts = GadgetRegistration.CreateCost(200, filterCosts);
 
             Il2CppSystem.Collections.Generic.List<IdentCostEntry> bigCosts =
                 new Il2CppSystem.Collections.Generic.List<IdentCostEntry>();
             bigCosts.Add(new IdentCostEntry() { Amount = 2, IdentType = SRLookup.Get<IdentifiableType>("RingtailPlort") });
             bigCosts.Add(new IdentCostEntry() { Amount = 4, IdentType = SRLookup.Get<IdentifiableType>("DeepBrineCraft") });
 
-            bigcceleratorDef.CraftingCosts = new PurchaseCost()
-            {
-                ComponentCosts = new Il2CppSystem.Collections.Generic.List<Il2CppMonomiPark.SlimeRancher.Player.Component.UpgradeComponent>(),
-                NewbuckCost = 100,
-                IdentCosts = bigCosts
-            };
+            bigcceleratorDef.CraftingCosts = GadgetRegistration.CreateCost(100, bigCosts);
 
             vacceleratorDef.icon = objs.First(x => x.name == "iconGadgetVaccelerator" && x.GetIl2CppType() == Il2CppType.Of<Sprite>()).Cast<Sprite>();
             triacceleratorDef.icon = objs.First(x => x.name == "iconGadgetTriaccelerator" && x.GetIl2CppType() == Il2CppType.Of<Sprite>()).Cast<Sprite>();
@@ -597,6 +516,21 @@ namespace AcceleratorThings
             vaccer.layer = 18; // VacCone (layer that allows interaction with silo activators)
             for (int i = 0; i < vaccer.transform.childCount; i++)
                 vaccer.transform.GetChild(i).gameObject.layer = 18;
+
+            // SiloCatcher.OnTriggerStay only ejects items when a ray from the silo trigger to the
+            // vacuum Rigidbody's position is clear on layers Default and Gadget. This Rigidbody sat
+            // inside the gadget's own model collider, so silos inside the suction cone never
+            // ejected. model_accelerator is rotated 180 degrees around Y, so the suction cone and
+            // the open air in front of the model are on model-local -Z. Move the Rigidbody 1m that
+            // way (clear of the model collider) and shift its children back by the same offset so
+            // the cone colliders and vac point keep their original world positions.
+            if (vaccer.transform.localPosition == Vector3.zero)
+            {
+                Vector3 vacAnchorOffset = new Vector3(0f, 2.22f, -1f);
+                for (int i = 0; i < vaccer.transform.childCount; i++)
+                    vaccer.transform.GetChild(i).localPosition -= vacAnchorOffset;
+                vaccer.transform.localPosition = vacAnchorOffset;
+            }
 
             // triaccelerator
 
@@ -790,6 +724,13 @@ namespace AcceleratorThings
             // adds the modded category to the list of categories to be loaded
             if (key != null && key.ToString().Contains("Group_ShopCategory"))
             {
+                if (!__result.IsValid())
+                    return;
+                if (!__result.IsDone)
+                    __result.WaitForCompletion();
+                if (__result.Result == null)
+                    return;
+
                 Il2CppSystem.Collections.Generic.List<IResourceLocation> locations =
                     new Il2CppSystem.Collections.Generic.List<IResourceLocation>(__result.Result.Cast<Il2CppSystem.Collections.Generic.IEnumerable<IResourceLocation>>());
 
@@ -827,6 +768,52 @@ namespace AcceleratorThings
         {
             if (currVacuum)
                 currVacuum.ForceJoint(vacuumable);
+        }
+
+        // 1.3.0 replaces the locale-specific StringTable after LookupDirector.Awake, so entries added
+        // there only survive in SharedTableData and resolve to "!! Pedia.<key> !!". Re-apply the
+        // entries to the live Pedia table once it is loaded, and again after locale changes.
+        public static readonly (string Key, string Value)[] LocalizationEntries = new[]
+        {
+            ("m.gadget.name.vaccelerator", "Vaccelerator"),
+            ("m.gadget.desc.vaccelerator", "A ring that not only applies a speed boost to any object that moves through it, but also projects a vacuum stream for twice as much bending of reality."),
+            ("m.gadget.name.triaccelerator", "Triaccelerator"),
+            ("m.gadget.desc.triaccelerator", "Three rings that work together to boost objects evenly between two separate directions. Some say that they've seen the rings bickering, but diligent work has been done to combat any sentience."),
+            ("m.gadget.name.upccelerator", "Upccelerator"),
+            ("m.gadget.desc.upccelerator", "An accelerator that will raise the spirits and position of any object that passes through it. Uplifting."),
+            ("m.gadget.name.accelefilter", "Accelefilter"),
+            ("m.gadget.desc.accelefilter", "A carefully-calibrated ring that will boost desired items separately from everything else. Useful if you want to make a complex storage system, or if you're just really into carrots."),
+            ("m.gadget.name.bigccelerator", "Bigccelerator"),
+            ("m.gadget.desc.bigccelerator", "This oversized ring will give ANYTHING a boost of high speed. Even yourself. Side effects may include: getting launched into space.")
+        };
+
+        public static void EnsureLocalizationEntries()
+        {
+            try
+            {
+                var table = LocalizationUtil.GetTable("Pedia");
+                if (table == null)
+                    return;
+                foreach (var entry in LocalizationEntries)
+                {
+                    if (table.GetEntry(entry.Key) == null)
+                        table.AddEntry(entry.Key, entry.Value);
+                }
+            }
+            catch
+            {
+                // localization tables may not be ready yet; retried from OnUpdate
+            }
+        }
+
+        private static float nextLocalizationCheck = 0f;
+
+        public override void OnUpdate()
+        {
+            if (Time.unscaledTime < nextLocalizationCheck)
+                return;
+            nextLocalizationCheck = Time.unscaledTime + 1f;
+            EnsureLocalizationEntries();
         }
     }
 }

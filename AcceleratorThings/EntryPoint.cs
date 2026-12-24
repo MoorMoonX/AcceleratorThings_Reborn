@@ -14,11 +14,13 @@ using Il2CppMonomiPark.SlimeRancher.Regions;
 using Il2CppMonomiPark.SlimeRancher.Script.Util;
 using Il2CppMonomiPark.SlimeRancher.Shop;
 using Il2CppMonomiPark.SlimeRancher.UI;
+using Il2CppMonomiPark.SlimeRancher.UI.Localization;
 using Il2CppMonomiPark.SlimeRancher.Util;
 using Il2CppMonomiPark.SlimeRancher.World;
 using Il2CppSystem.Linq;
 using MelonLoader;
 using System.Collections;
+using System.Text.Json;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.Localization.Tables;
@@ -772,7 +774,8 @@ namespace AcceleratorThings
 
         // 1.3.0 replaces the locale-specific StringTable after LookupDirector.Awake, so entries added
         // there only survive in SharedTableData and resolve to "!! Pedia.<key> !!". Re-apply the
-        // entries to the live Pedia table once it is loaded, and again after locale changes.
+        // localized entries to the live Pedia table once it is loaded, and again after locale changes.
+        // The English entries below are the fallback when a locale or key is missing from Lang/*.json.
         public static readonly (string Key, string Value)[] LocalizationEntries = new[]
         {
             ("m.gadget.name.vaccelerator", "Vaccelerator"),
@@ -787,6 +790,79 @@ namespace AcceleratorThings
             ("m.gadget.desc.bigccelerator", "This oversized ring will give ANYTHING a boost of high speed. Even yourself. Side effects may include: getting launched into space.")
         };
 
+        private static readonly string[] LocalizationLanguages = { "en", "zh", "fr", "de", "ja", "ko", "pt", "ru", "es" };
+        private static Dictionary<string, Dictionary<string, string>> localizationTables;
+        private static bool localizationResourcesLoaded;
+
+        private static void LoadLocalizationResources()
+        {
+            if (localizationResourcesLoaded)
+                return;
+            localizationResourcesLoaded = true;
+            localizationTables = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+            var assembly = System.Reflection.Assembly.GetExecutingAssembly();
+            foreach (var code in LocalizationLanguages)
+            {
+                try
+                {
+                    using var stream = assembly.GetManifestResourceStream($"{assembly.GetName().Name}.Lang.{code}.json");
+                    if (stream == null)
+                        continue;
+                    using var reader = new System.IO.StreamReader(stream, System.Text.Encoding.UTF8);
+                    var entries = JsonSerializer.Deserialize<Dictionary<string, string>>(reader.ReadToEnd());
+                    if (entries != null)
+                        localizationTables[code] = entries;
+                }
+                catch (Exception e)
+                {
+                    MelonLogger.Warning($"Failed to load localization resource '{code}': {e.Message}");
+                }
+            }
+        }
+
+        private static string ResolveLanguageCode(string localeCode)
+        {
+            if (string.IsNullOrWhiteSpace(localeCode))
+                return "en";
+            string code = localeCode.Trim().ToLowerInvariant();
+            if (Array.IndexOf(LocalizationLanguages, code) >= 0)
+                return code;
+            int separator = code.IndexOfAny(new[] { '-', '_' });
+            if (separator > 0)
+            {
+                string language = code.Substring(0, separator);
+                if (Array.IndexOf(LocalizationLanguages, language) >= 0)
+                    return language;
+            }
+            return "en";
+        }
+
+        private static void RefreshDefinitionLocalization(GadgetDefinition definition)
+        {
+            if (definition == null)
+                return;
+            if (definition.localizedName != null)
+                definition.localizedName.RefreshString();
+            if (definition._localizedDescription != null)
+                definition._localizedDescription.RefreshString();
+        }
+
+        private static void RefreshLocalizationStrings()
+        {
+            try
+            {
+                RefreshDefinitionLocalization(vacceleratorDef);
+                RefreshDefinitionLocalization(triacceleratorDef);
+                RefreshDefinitionLocalization(upcceleratorDef);
+                RefreshDefinitionLocalization(accelefilterDef);
+                RefreshDefinitionLocalization(bigcceleratorDef);
+            }
+            catch
+            {
+                // definitions or localization strings may not be ready yet; next check retries if needed
+            }
+        }
+
         public static void EnsureLocalizationEntries()
         {
             try
@@ -794,16 +870,44 @@ namespace AcceleratorThings
                 var table = LocalizationUtil.GetTable("Pedia");
                 if (table == null)
                     return;
+                LoadLocalizationResources();
+                string language = ResolveLanguageCode(table.LocaleIdentifier.Code);
+                localizationTables.TryGetValue(language, out var localized);
+                bool changed = false;
                 foreach (var entry in LocalizationEntries)
                 {
-                    if (table.GetEntry(entry.Key) == null)
-                        table.AddEntry(entry.Key, entry.Value);
+                    string value = entry.Value;
+                    if (localized != null && localized.TryGetValue(entry.Key, out var translated) && !string.IsNullOrEmpty(translated))
+                        value = translated;
+                    var existing = table.GetEntry(entry.Key);
+                    if (existing == null)
+                    {
+                        table.AddEntry(entry.Key, value);
+                        changed = true;
+                    }
+                    else if (existing.Value != value)
+                    {
+                        existing.Value = value;
+                        changed = true;
+                    }
                 }
+                if (changed)
+                    RefreshLocalizationStrings();
             }
             catch
             {
                 // localization tables may not be ready yet; retried from OnUpdate
             }
+        }
+
+        // LoadTables installs each freshly loaded locale table into LocalizationDirector.Tables from
+        // this callback; run right after so a locale switch finds the Pedia entries already present.
+        [HarmonyPatch(typeof(LocalizationDirector.__c__DisplayClass14_0), "_LoadTables_b__0")]
+        [HarmonyPostfix]
+        public static void OnLocaleTableLoaded(LocalizationDirector.__c__DisplayClass14_0 __instance)
+        {
+            if (__instance != null && __instance.tableName == "Pedia")
+                EnsureLocalizationEntries();
         }
 
         private static float nextLocalizationCheck = 0f;

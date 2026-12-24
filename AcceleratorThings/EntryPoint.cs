@@ -22,6 +22,7 @@ using System.Collections;
 using System.Text.Json;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
+using UnityEngine.Localization;
 using UnityEngine.Localization.Tables;
 using UnityEngine.AddressableAssets.ResourceLocators;
 using UnityEngine.Playables;
@@ -837,24 +838,48 @@ namespace AcceleratorThings
             return "en";
         }
 
-        private static bool RefreshDefinitionLocalization(GadgetDefinition definition)
+        private static bool RefreshLocalizedString(LocalizedString localizedString)
         {
-            if (definition == null)
-                return false;
-            var localizedName = definition.localizedName;
-            var localizedDescription = definition._localizedDescription;
-            if (localizedName == null || localizedDescription == null)
+            if (localizedString == null)
                 return false;
             try
             {
-                bool nameRefreshed = localizedName.RefreshString();
-                bool descriptionRefreshed = localizedDescription.RefreshString();
-                return nameRefreshed && descriptionRefreshed;
+                // No subscribers means there is nothing to notify, so no refresh is needed.
+                if (!localizedString.HasChangeHandler)
+                    return true;
+                return localizedString.RefreshString();
             }
             catch
             {
                 return false;
             }
+        }
+
+        private static bool RefreshDefinitionLocalization(GadgetDefinition definition)
+        {
+            if (definition == null)
+                return false;
+            LocalizedString localizedName = null;
+            try
+            {
+                localizedName = definition.localizedName;
+            }
+            catch
+            {
+                // A failed lookup counts as a failure, but the description is still tried below.
+            }
+            bool nameRefreshed = RefreshLocalizedString(localizedName);
+            LocalizedString localizedDescription = null;
+            try
+            {
+                localizedDescription = definition._localizedDescription;
+            }
+            catch
+            {
+                // A failed lookup counts as a failure; the combined result keeps the retry pending.
+            }
+            bool descriptionRefreshed = RefreshLocalizedString(localizedDescription);
+            return nameRefreshed && descriptionRefreshed;
         }
 
         private static bool RefreshLocalizationStrings()
@@ -867,8 +892,9 @@ namespace AcceleratorThings
             return vacceleratorOk && triacceleratorOk && upcceleratorOk && accelefilterOk && bigcceleratorOk;
         }
 
-        // Keep retrying RefreshString until every gadget definition refreshes successfully; a failed
-        // refresh must not be lost once the table text itself no longer changes.
+        // Keep retrying until every gadget definition refreshes successfully. Strings without change
+        // handlers count as complete without calling RefreshString(); null objects, exceptions, or a
+        // false result leave the pending flag set even when the table text itself no longer changes.
         private static bool localizationRefreshPending;
 
         public static void EnsureLocalizationEntries()

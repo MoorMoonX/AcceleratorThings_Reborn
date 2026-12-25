@@ -14,15 +14,18 @@ using Il2CppMonomiPark.SlimeRancher.Regions;
 using Il2CppMonomiPark.SlimeRancher.Script.Util;
 using Il2CppMonomiPark.SlimeRancher.Shop;
 using Il2CppMonomiPark.SlimeRancher.UI;
+using Il2CppMonomiPark.SlimeRancher.UI.Fabricator;
 using Il2CppMonomiPark.SlimeRancher.Util;
 using Il2CppMonomiPark.SlimeRancher.World;
 using Il2CppSystem.Linq;
+using Il2CppTMPro;
 using MelonLoader;
 using System.Collections;
 using System.Text.Json;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.Localization;
+using UnityEngine.Localization.Components;
 using UnityEngine.Localization.Tables;
 using UnityEngine.AddressableAssets.ResourceLocators;
 using UnityEngine.Playables;
@@ -933,10 +936,135 @@ namespace AcceleratorThings
             }
         }
 
+        // Several translations of the five gadget names are wider than the Fabricator details
+        // title's visible area, so the title ran past the right edge of the details panel. Keep
+        // the translations and shrink only our titles to fit; other items stay at the base size.
+        private const float FabricatorTitleBaseFontSize = 48f;
+        private const float FabricatorTitleMaxWidth = 530f;
+        private const float FabricatorTitleMinFontSize = 20f;
+        private static bool fabricatorTitleWarningLogged;
+        private static FabricatorItemDetails fabricatorTitlePending;
+        private static string fabricatorTitlePendingValue;
+        private static int fabricatorTitlePendingFrames;
+
+        private static bool IsModGadgetName(string name)
+        {
+            LoadLocalizationResources();
+            foreach (var entry in LocalizationEntries)
+                if (entry.Key.StartsWith("m.gadget.name.", StringComparison.Ordinal) && entry.Value == name)
+                    return true;
+            if (localizationTables == null)
+                return false;
+            foreach (var table in localizationTables.Values)
+                foreach (var entry in LocalizationEntries)
+                    if (entry.Key.StartsWith("m.gadget.name.", StringComparison.Ordinal) &&
+                        table.TryGetValue(entry.Key, out var value) && value == name)
+                        return true;
+            return false;
+        }
+
+        private static TextMeshProUGUI ResolveFabricatorTitleText(FabricatorItemDetails details)
+        {
+            var nameEvent = details != null ? details._name : null;
+            if (nameEvent == null)
+                return null;
+            var title = nameEvent.GetComponent<TextMeshProUGUI>();
+            return title != null ? title : nameEvent.GetComponentInChildren<TextMeshProUGUI>(true);
+        }
+
+        private static bool IsFabricatorTitleContext(TextMeshProUGUI title)
+        {
+            for (var t = title != null ? title.transform : null; t != null; t = t.parent)
+            {
+                string n = t.name;
+                if (string.IsNullOrEmpty(n))
+                    continue;
+                if (n.IndexOf("Fabricator_Root", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return true;
+                if (n.IndexOf("PediaUI", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return false;
+            }
+            return false;
+        }
+
+        private static bool TryFitFabricatorTitle(FabricatorItemDetails details, string value)
+        {
+            try
+            {
+                var title = ResolveFabricatorTitleText(details);
+                if (title == null || !IsFabricatorTitleContext(title))
+                    return true;
+                string trimmed = (value ?? "").Trim();
+                if (!IsModGadgetName(trimmed))
+                {
+                    if (Mathf.Abs(title.fontSize - FabricatorTitleBaseFontSize) > 0.01f)
+                        title.fontSize = FabricatorTitleBaseFontSize;
+                    return true;
+                }
+                // The details panel or its TMP text can lag a frame behind the selection;
+                // retry from OnUpdate until the visible title shows this string.
+                if (!title.gameObject.activeInHierarchy ||
+                    !string.Equals((title.text ?? "").Trim(), trimmed, StringComparison.Ordinal))
+                    return false;
+                if (title.fontSize <= 1f)
+                    title.fontSize = FabricatorTitleBaseFontSize;
+                float width = title.preferredWidth;
+                if (width <= 0f)
+                    width = title.GetPreferredValues(trimmed).x;
+                if (width <= 0f)
+                    return false;
+                // preferredWidth scales with fontSize; normalize to the base size so refits settle.
+                float preferredAtBase = width * FabricatorTitleBaseFontSize / title.fontSize;
+                float targetSize = preferredAtBase > FabricatorTitleMaxWidth
+                    ? Mathf.Max(FabricatorTitleMinFontSize,
+                        Mathf.Floor(FabricatorTitleBaseFontSize * FabricatorTitleMaxWidth / preferredAtBase))
+                    : FabricatorTitleBaseFontSize;
+                if (Mathf.Abs(title.fontSize - targetSize) > 0.01f)
+                    title.fontSize = targetSize;
+                return true;
+            }
+            catch (Exception e)
+            {
+                if (!fabricatorTitleWarningLogged)
+                {
+                    fabricatorTitleWarningLogged = true;
+                    MelonLogger.Warning($"Fabricator title fit skipped: {e.GetType().Name}: {e.Message}");
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(LocalizeStringEvent), "UpdateString")]
+        [HarmonyPostfix]
+        private static void FabricatorTitleUpdateStringPostfix(LocalizeStringEvent __instance, string value)
+        {
+            if (__instance == null)
+                return;
+            var details = __instance.GetComponentInParent<FabricatorItemDetails>(true);
+            if (details == null || details._name == null || details._name.Pointer != __instance.Pointer)
+                return; // not the title event: leave any pending title fit alone
+            if (TryFitFabricatorTitle(details, value))
+            {
+                fabricatorTitlePending = null;
+                fabricatorTitlePendingValue = null;
+                return;
+            }
+            fabricatorTitlePending = details;
+            fabricatorTitlePendingValue = value;
+            fabricatorTitlePendingFrames = 0;
+        }
+
         private static float nextLocalizationCheck = 0f;
 
         public override void OnUpdate()
         {
+            if (fabricatorTitlePending != null &&
+                (++fabricatorTitlePendingFrames > 60 ||
+                 TryFitFabricatorTitle(fabricatorTitlePending, fabricatorTitlePendingValue)))
+            {
+                fabricatorTitlePending = null;
+                fabricatorTitlePendingValue = null;
+            }
             if (Time.unscaledTime < nextLocalizationCheck)
                 return;
             nextLocalizationCheck = Time.unscaledTime + 1f;

@@ -9,10 +9,12 @@
 
   <ItemGroup>
     <None Remove="accelthings" />
+    <None Remove="Lang\*.json" />
   </ItemGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="accelthings" />
+    <EmbeddedResource Include="Lang\*.json" />
   </ItemGroup>
 
   <ItemGroup>

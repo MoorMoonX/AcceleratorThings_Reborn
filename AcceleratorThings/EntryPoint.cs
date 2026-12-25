@@ -14,13 +14,18 @@ using Il2CppMonomiPark.SlimeRancher.Regions;
 using Il2CppMonomiPark.SlimeRancher.Script.Util;
 using Il2CppMonomiPark.SlimeRancher.Shop;
 using Il2CppMonomiPark.SlimeRancher.UI;
+using Il2CppMonomiPark.SlimeRancher.UI.Fabricator;
 using Il2CppMonomiPark.SlimeRancher.Util;
 using Il2CppMonomiPark.SlimeRancher.World;
 using Il2CppSystem.Linq;
+using Il2CppTMPro;
 using MelonLoader;
 using System.Collections;
+using System.Text.Json;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
+using UnityEngine.Localization;
+using UnityEngine.Localization.Components;
 using UnityEngine.Localization.Tables;
 using UnityEngine.AddressableAssets.ResourceLocators;
 using UnityEngine.Playables;
@@ -772,7 +777,9 @@ namespace AcceleratorThings
 
         // 1.3.0 replaces the locale-specific StringTable after LookupDirector.Awake, so entries added
         // there only survive in SharedTableData and resolve to "!! Pedia.<key> !!". Re-apply the
-        // entries to the live Pedia table once it is loaded, and again after locale changes.
+        // localized entries to the live Pedia table once it is loaded; the periodic check reapplies
+        // them after locale changes. The English entries below are the fallback when a locale or key
+        // is missing from Lang/*.json.
         public static readonly (string Key, string Value)[] LocalizationEntries = new[]
         {
             ("m.gadget.name.vaccelerator", "Vaccelerator"),
@@ -787,6 +794,112 @@ namespace AcceleratorThings
             ("m.gadget.desc.bigccelerator", "This oversized ring will give ANYTHING a boost of high speed. Even yourself. Side effects may include: getting launched into space.")
         };
 
+        private static readonly string[] LocalizationLanguages = { "en", "zh", "fr", "de", "ja", "ko", "pt", "ru", "es" };
+        private static Dictionary<string, Dictionary<string, string>> localizationTables;
+        private static bool localizationResourcesLoaded;
+
+        private static void LoadLocalizationResources()
+        {
+            if (localizationResourcesLoaded)
+                return;
+            localizationResourcesLoaded = true;
+            localizationTables = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+            var assembly = System.Reflection.Assembly.GetExecutingAssembly();
+            foreach (var code in LocalizationLanguages)
+            {
+                try
+                {
+                    using var stream = assembly.GetManifestResourceStream($"{assembly.GetName().Name}.Lang.{code}.json");
+                    if (stream == null)
+                        continue;
+                    using var reader = new System.IO.StreamReader(stream, System.Text.Encoding.UTF8);
+                    var entries = JsonSerializer.Deserialize<Dictionary<string, string>>(reader.ReadToEnd());
+                    if (entries != null)
+                        localizationTables[code] = entries;
+                }
+                catch (Exception e)
+                {
+                    MelonLogger.Warning($"Failed to load localization resource '{code}': {e.Message}");
+                }
+            }
+        }
+
+        private static string ResolveLanguageCode(string localeCode)
+        {
+            if (string.IsNullOrWhiteSpace(localeCode))
+                return "en";
+            string code = localeCode.Trim().ToLowerInvariant();
+            if (Array.IndexOf(LocalizationLanguages, code) >= 0)
+                return code;
+            int separator = code.IndexOfAny(new[] { '-', '_' });
+            if (separator > 0)
+            {
+                string language = code.Substring(0, separator);
+                if (Array.IndexOf(LocalizationLanguages, language) >= 0)
+                    return language;
+            }
+            return "en";
+        }
+
+        private static bool RefreshLocalizedString(LocalizedString localizedString)
+        {
+            if (localizedString == null)
+                return false;
+            try
+            {
+                // No subscribers means there is nothing to notify, so no refresh is needed.
+                if (!localizedString.HasChangeHandler)
+                    return true;
+                return localizedString.RefreshString();
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool RefreshDefinitionLocalization(GadgetDefinition definition)
+        {
+            if (definition == null)
+                return false;
+            LocalizedString localizedName = null;
+            try
+            {
+                localizedName = definition.localizedName;
+            }
+            catch
+            {
+                // A failed lookup counts as a failure, but the description is still tried below.
+            }
+            bool nameRefreshed = RefreshLocalizedString(localizedName);
+            LocalizedString localizedDescription = null;
+            try
+            {
+                localizedDescription = definition._localizedDescription;
+            }
+            catch
+            {
+                // A failed lookup counts as a failure; the combined result keeps the retry pending.
+            }
+            bool descriptionRefreshed = RefreshLocalizedString(localizedDescription);
+            return nameRefreshed && descriptionRefreshed;
+        }
+
+        private static bool RefreshLocalizationStrings()
+        {
+            bool vacceleratorOk = RefreshDefinitionLocalization(vacceleratorDef);
+            bool triacceleratorOk = RefreshDefinitionLocalization(triacceleratorDef);
+            bool upcceleratorOk = RefreshDefinitionLocalization(upcceleratorDef);
+            bool accelefilterOk = RefreshDefinitionLocalization(accelefilterDef);
+            bool bigcceleratorOk = RefreshDefinitionLocalization(bigcceleratorDef);
+            return vacceleratorOk && triacceleratorOk && upcceleratorOk && accelefilterOk && bigcceleratorOk;
+        }
+
+        // Keep retrying until every gadget definition refreshes successfully. Strings without change
+        // handlers count as complete without calling RefreshString(); null objects, exceptions, or a
+        // false result leave the pending flag set even when the table text itself no longer changes.
+        private static bool localizationRefreshPending;
+
         public static void EnsureLocalizationEntries()
         {
             try
@@ -794,11 +907,28 @@ namespace AcceleratorThings
                 var table = LocalizationUtil.GetTable("Pedia");
                 if (table == null)
                     return;
+                LoadLocalizationResources();
+                string language = ResolveLanguageCode(table.LocaleIdentifier.Code);
+                localizationTables.TryGetValue(language, out var localized);
                 foreach (var entry in LocalizationEntries)
                 {
-                    if (table.GetEntry(entry.Key) == null)
-                        table.AddEntry(entry.Key, entry.Value);
+                    string value = entry.Value;
+                    if (localized != null && localized.TryGetValue(entry.Key, out var translated) && !string.IsNullOrEmpty(translated))
+                        value = translated;
+                    var existing = table.GetEntry(entry.Key);
+                    if (existing == null)
+                    {
+                        table.AddEntry(entry.Key, value);
+                        localizationRefreshPending = true;
+                    }
+                    else if (existing.Value != value)
+                    {
+                        existing.Value = value;
+                        localizationRefreshPending = true;
+                    }
                 }
+                if (localizationRefreshPending && RefreshLocalizationStrings())
+                    localizationRefreshPending = false;
             }
             catch
             {
@@ -806,10 +936,135 @@ namespace AcceleratorThings
             }
         }
 
+        // Several translations of the five gadget names are wider than the Fabricator details
+        // title's visible area, so the title ran past the right edge of the details panel. Keep
+        // the translations and shrink only our titles to fit; other items stay at the base size.
+        private const float FabricatorTitleBaseFontSize = 48f;
+        private const float FabricatorTitleMaxWidth = 530f;
+        private const float FabricatorTitleMinFontSize = 20f;
+        private static bool fabricatorTitleWarningLogged;
+        private static FabricatorItemDetails fabricatorTitlePending;
+        private static string fabricatorTitlePendingValue;
+        private static int fabricatorTitlePendingFrames;
+
+        private static bool IsModGadgetName(string name)
+        {
+            LoadLocalizationResources();
+            foreach (var entry in LocalizationEntries)
+                if (entry.Key.StartsWith("m.gadget.name.", StringComparison.Ordinal) && entry.Value == name)
+                    return true;
+            if (localizationTables == null)
+                return false;
+            foreach (var table in localizationTables.Values)
+                foreach (var entry in LocalizationEntries)
+                    if (entry.Key.StartsWith("m.gadget.name.", StringComparison.Ordinal) &&
+                        table.TryGetValue(entry.Key, out var value) && value == name)
+                        return true;
+            return false;
+        }
+
+        private static TextMeshProUGUI ResolveFabricatorTitleText(FabricatorItemDetails details)
+        {
+            var nameEvent = details != null ? details._name : null;
+            if (nameEvent == null)
+                return null;
+            var title = nameEvent.GetComponent<TextMeshProUGUI>();
+            return title != null ? title : nameEvent.GetComponentInChildren<TextMeshProUGUI>(true);
+        }
+
+        private static bool IsFabricatorTitleContext(TextMeshProUGUI title)
+        {
+            for (var t = title != null ? title.transform : null; t != null; t = t.parent)
+            {
+                string n = t.name;
+                if (string.IsNullOrEmpty(n))
+                    continue;
+                if (n.IndexOf("Fabricator_Root", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return true;
+                if (n.IndexOf("PediaUI", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return false;
+            }
+            return false;
+        }
+
+        private static bool TryFitFabricatorTitle(FabricatorItemDetails details, string value)
+        {
+            try
+            {
+                var title = ResolveFabricatorTitleText(details);
+                if (title == null || !IsFabricatorTitleContext(title))
+                    return true;
+                string trimmed = (value ?? "").Trim();
+                if (!IsModGadgetName(trimmed))
+                {
+                    if (Mathf.Abs(title.fontSize - FabricatorTitleBaseFontSize) > 0.01f)
+                        title.fontSize = FabricatorTitleBaseFontSize;
+                    return true;
+                }
+                // The details panel or its TMP text can lag a frame behind the selection;
+                // retry from OnUpdate until the visible title shows this string.
+                if (!title.gameObject.activeInHierarchy ||
+                    !string.Equals((title.text ?? "").Trim(), trimmed, StringComparison.Ordinal))
+                    return false;
+                if (title.fontSize <= 1f)
+                    title.fontSize = FabricatorTitleBaseFontSize;
+                float width = title.preferredWidth;
+                if (width <= 0f)
+                    width = title.GetPreferredValues(trimmed).x;
+                if (width <= 0f)
+                    return false;
+                // preferredWidth scales with fontSize; normalize to the base size so refits settle.
+                float preferredAtBase = width * FabricatorTitleBaseFontSize / title.fontSize;
+                float targetSize = preferredAtBase > FabricatorTitleMaxWidth
+                    ? Mathf.Max(FabricatorTitleMinFontSize,
+                        Mathf.Floor(FabricatorTitleBaseFontSize * FabricatorTitleMaxWidth / preferredAtBase))
+                    : FabricatorTitleBaseFontSize;
+                if (Mathf.Abs(title.fontSize - targetSize) > 0.01f)
+                    title.fontSize = targetSize;
+                return true;
+            }
+            catch (Exception e)
+            {
+                if (!fabricatorTitleWarningLogged)
+                {
+                    fabricatorTitleWarningLogged = true;
+                    MelonLogger.Warning($"Fabricator title fit skipped: {e.GetType().Name}: {e.Message}");
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(LocalizeStringEvent), "UpdateString")]
+        [HarmonyPostfix]
+        private static void FabricatorTitleUpdateStringPostfix(LocalizeStringEvent __instance, string value)
+        {
+            if (__instance == null)
+                return;
+            var details = __instance.GetComponentInParent<FabricatorItemDetails>(true);
+            if (details == null || details._name == null || details._name.Pointer != __instance.Pointer)
+                return; // not the title event: leave any pending title fit alone
+            if (TryFitFabricatorTitle(details, value))
+            {
+                fabricatorTitlePending = null;
+                fabricatorTitlePendingValue = null;
+                return;
+            }
+            fabricatorTitlePending = details;
+            fabricatorTitlePendingValue = value;
+            fabricatorTitlePendingFrames = 0;
+        }
+
         private static float nextLocalizationCheck = 0f;
 
         public override void OnUpdate()
         {
+            if (fabricatorTitlePending != null &&
+                (++fabricatorTitlePendingFrames > 60 ||
+                 TryFitFabricatorTitle(fabricatorTitlePending, fabricatorTitlePendingValue)))
+            {
+                fabricatorTitlePending = null;
+                fabricatorTitlePendingValue = null;
+            }
             if (Time.unscaledTime < nextLocalizationCheck)
                 return;
             nextLocalizationCheck = Time.unscaledTime + 1f;

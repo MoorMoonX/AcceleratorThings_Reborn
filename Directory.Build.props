@@ -2,6 +2,6 @@
   <PropertyGroup>
     <!-- Override with -p:GameDir=... or the SR2_GAME_DIR environment variable. -->
     <GameDir Condition="'$(GameDir)' == '' and '$(SR2_GAME_DIR)' != ''">$(SR2_GAME_DIR)</GameDir>
-    <GameDir Condition="'$(GameDir)' == ''">D:\Steam\steamapps\common\Slime Rancher 2</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Slime Rancher 2</GameDir>
   </PropertyGroup>
 </Project>

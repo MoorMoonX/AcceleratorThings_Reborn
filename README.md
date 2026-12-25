@@ -23,6 +23,11 @@ All five accelerator variants can be purchased from the ProntoMart as soon as th
 
 This build is for Slime Rancher 2 1.3.0 only; other game versions are not supported.
 
+## Before you remove or pick things up
+
+- **Back up your saves before installing or removing the mod.** In our test, removing it kept the vanilla progress and items, but every gadget added by this mod, along with its blueprints and Pedia entries, disappeared from the save. Once the game has saved without the mod, only a backup brings them back.
+- **Take the item out of an Accelefilter's display before picking the gadget up.** The game does not return the displayed item.
+
 ## Languages
 
 Gadget names, descriptions and Pedia text are localised into nine languages: English, 简体中文, 日本語, 한국어, Deutsch, Español, Français, Português and Русский. Other game languages fall back to English.
@@ -51,6 +56,8 @@ This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**
 
 - **適用版本**：Slime Rancher 2 1.3.0（Steam，Windows）、MelonLoader 0.7.5。
 - **安裝**：把 `AcceleratorThings.dll` 放進遊戲目錄的 `Mods` 資料夾，啟動遊戲即可，無需額外設定。
+- **備份**：安裝或移除模組前請先備份存檔。實測移除後原版進度與物品保留，但本模組的設施、藍圖與百科項目會從存檔消失；遊戲在沒有模組時存過檔後，只能靠備份找回。
+- **收回過濾加速器**：請先取出頂部展示的物品，遊戲不會返還它。
 - **語言**：設施名稱、描述與百科文字支援九種語言（英文、簡體中文、日文、韓文、德文、西班牙文、法文、葡萄牙文、俄文），其他語言回退為英文。
 - **聯機**：已加入 LYCOREIA 聯機會話的基本保護（未安裝 LYCOREIA 不影響單機）；**單機已測試，聯機尚未驗證**。
 - **來源與授權**：原作 Accelerator Things 由 Lionmeow 製作；本專案為移植至 1.3.0 的 Fork（AcceleratorThings_Reborn），依 GPL-3.0 授權。`LycoreiaClient.cs` 為 LYCOREIA SDK 檔案，依 MIT 授權（詳見 `AcceleratorThings/LycoreiaClient.LICENSE.txt`，僅涵蓋該 SDK 檔案）。

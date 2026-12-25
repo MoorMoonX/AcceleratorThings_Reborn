@@ -33,7 +33,7 @@ using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.ResourceManagement.ResourceLocations;
 using UnityEngine.ResourceManagement.ResourceProviders;
 
-[assembly: MelonInfo(typeof(EntryPoint), "Accelerator Things", "1.6", "Lionmeow")]
+[assembly: MelonInfo(typeof(EntryPoint), "Accelerator Things", "1.6.1", "Lionmeow")]
 
 namespace AcceleratorThings
 {
@@ -88,11 +88,11 @@ namespace AcceleratorThings
                 var version = typeof(EntryPoint).Assembly.GetName().Version;
                 if (version != null && version.Build >= 0)
                     return $"{version.Major}.{version.Minor}.{version.Build}";
-                return version != null ? version.ToString() : "1.6.0";
+                return version != null ? version.ToString() : "1.6.1";
             }
             catch
             {
-                return "1.6.0";
+                return "1.6.1";
             }
         }
 

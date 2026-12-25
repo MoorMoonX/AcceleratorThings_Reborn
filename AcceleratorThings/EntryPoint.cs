@@ -33,7 +33,7 @@ using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.ResourceManagement.ResourceLocations;
 using UnityEngine.ResourceManagement.ResourceProviders;
 
-[assembly: MelonInfo(typeof(EntryPoint), "Accelerator Things", "1.6", "Lionmeow")]
+[assembly: MelonInfo(typeof(EntryPoint), "Accelerator Things", "1.6.1", "Lionmeow")]
 
 namespace AcceleratorThings
 {
@@ -69,6 +69,31 @@ namespace AcceleratorThings
             byte[] data = new byte[stream.Length];
             stream.Read(data, 0, data.Length);
             return data;
+        }
+
+        public override void OnInitializeMelon()
+        {
+            CoopGuard.Initialize(GetModVersion());
+        }
+
+        public override void OnDeinitializeMelon()
+        {
+            CoopGuard.Shutdown();
+        }
+
+        private static string GetModVersion()
+        {
+            try
+            {
+                var version = typeof(EntryPoint).Assembly.GetName().Version;
+                if (version != null && version.Build >= 0)
+                    return $"{version.Major}.{version.Minor}.{version.Build}";
+                return version != null ? version.ToString() : "1.6.1";
+            }
+            catch
+            {
+                return "1.6.1";
+            }
         }
 
         [HarmonyPatch(typeof(LookupDirector), "Awake")]

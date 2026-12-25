@@ -102,11 +102,16 @@ namespace AcceleratorThings
                     {
                         if (vacuumable.GetDestroyOnVac())
                         {
-                            FXHelpers.SpawnAndPlayFX(destroyOnVacFX, vacItem.transform.position, vacItem.transform.rotation);
-                            if (ident == null)
-                                Destroyer.Destroy(vacItem, "GenericVacuum.ConsumeVacItem#1");
-                            else
-                                Destroyer.DestroyActor(vacItem, "GenericVacuum.ConsumeVacItem#2");
+                            // Co-op: host and guest both skip the destroy branch entirely (no FX, no destroy,
+                            // and never fall into the capture else-branch).
+                            if (!CoopGuard.InSession)
+                            {
+                                FXHelpers.SpawnAndPlayFX(destroyOnVacFX, vacItem.transform.position, vacItem.transform.rotation);
+                                if (ident == null)
+                                    Destroyer.Destroy(vacItem, "GenericVacuum.ConsumeVacItem#1");
+                                else
+                                    Destroyer.DestroyActor(vacItem, "GenericVacuum.ConsumeVacItem#2");
+                            }
                         }
                         else
                         {

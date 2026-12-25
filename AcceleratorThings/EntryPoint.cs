@@ -71,6 +71,31 @@ namespace AcceleratorThings
             return data;
         }
 
+        public override void OnInitializeMelon()
+        {
+            CoopGuard.Initialize(GetModVersion());
+        }
+
+        public override void OnDeinitializeMelon()
+        {
+            CoopGuard.Shutdown();
+        }
+
+        private static string GetModVersion()
+        {
+            try
+            {
+                var version = typeof(EntryPoint).Assembly.GetName().Version;
+                if (version != null && version.Build >= 0)
+                    return $"{version.Major}.{version.Minor}.{version.Build}";
+                return version != null ? version.ToString() : "1.6.0";
+            }
+            catch
+            {
+                return "1.6.0";
+            }
+        }
+
         [HarmonyPatch(typeof(LookupDirector), "Awake")]
         [HarmonyPrefix]
         public static void OnLookupDirector(LookupDirector __instance)

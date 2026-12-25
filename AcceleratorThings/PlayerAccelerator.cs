@@ -36,6 +36,11 @@ namespace AcceleratorThings
             if (ident == null || !ident.identType.IsPlayer)
                 return;
 
+            // Co-op: only the local player reported by Lycoreia's SDK may be launched.
+            // Any unresolved lookup counts as "cannot confirm" and skips the player.
+            if (CoopGuard.InSession && !CoopGuard.IsLocalPlayer(ident.transform))
+                return;
+
             if (currPlayerCol)
                 Physics.IgnoreCollision(currPlayerCol, GetComponentInParent<MeshCollider>(), false);
             currPlayerCol = other;
